@@ -25,7 +25,7 @@ app.use(cors({
         const isVercel = origin.endsWith('.vercel.app');
         const isLocalhost = origin.includes('localhost') || origin.includes('127.0.0.1');
         const isClientUrl = process.env.CLIENT_URL && (origin === process.env.CLIENT_URL.replace(/\/$/, "") || origin === process.env.CLIENT_URL);
-        
+
         if (isVercel || isLocalhost || isClientUrl) {
             callback(null, true);
         } else {
@@ -34,6 +34,10 @@ app.use(cors({
     },
     credentials: true
 }))
+
+app.get('/api', (req, res) => {
+    return res.status(200).json({ message: "Welcome to Octane" })
+})
 
 app.use('/api/auth', authRoutes)
 app.use('/api/users', userRoutes)

@@ -66,9 +66,11 @@ export const createRefill = async (req, res) => {
             return res.status(400).json({ message: "Invalid tank id", });
         }
 
-        session.startTransaction();
+        session.startTransaction({ readPreference: "primary" });
 
-        const tank = await Tank.findOne({ _id: tankId, petrolPumpId }).session(session);
+        const tank = await Tank.findOne({ _id: tankId, petrolPumpId })
+            .session(session)
+            .read("primary");
 
         if (!tank) {
             return res.status(404).json({ message: "Tank not found in your petrol pump" });
@@ -134,20 +136,21 @@ export const updateRefill = async (req, res) => {
             return res.status(400).json({ message: "Invalid id", });
         }
 
-        session.startTransaction();
+        session.startTransaction({ readPreference: "primary" });
 
         const refill = await TankRefill.findOne({
             _id: refillId,
             tankId,
             petrolPumpId,
-        }).session(session);
+        }).session(session).read("primary");
 
         if (!refill) {
             return res.status(404).json({ message: "Refill not found", });
         }
 
         const tank = await Tank.findOne({ _id: tankId, petrolPumpId })
-            .session(session);
+            .session(session)
+            .read("primary");
 
         if (!tank) {
             return res.status(404).json({ message: "Tank not found in your petrol pump" })
@@ -223,10 +226,11 @@ export const deleteRefill = async (req, res) => {
             return res.status(400).json({ message: "Invalid id", });
         }
 
-        session.startTransaction();
+        session.startTransaction({ readPreference: "primary" });
 
         const tank = await Tank.findOne({ _id: tankId, petrolPumpId })
-            .session(session);
+            .session(session)
+            .read("primary");
 
         if (!tank) {
             return res.status(404).json({ message: "Tank not found in your petrol pump" })
@@ -236,7 +240,7 @@ export const deleteRefill = async (req, res) => {
             _id: refillId,
             tankId,
             petrolPumpId,
-        }).session(session);
+        }).session(session).read("primary");
 
         if (!refill) {
             return res.status(404).json({ message: "Refill not found", });

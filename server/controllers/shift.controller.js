@@ -35,9 +35,11 @@ export const startShift = async (req, res) => {
             return res.status(400).json({ message: "Duplicate nozzle selected" });
         }
 
-        session.startTransaction();
+        session.startTransaction({ readPreference: "primary" });
 
-        const employee = await User.findOne({ _id: employeeId, petrolPumpId }).session(session);
+        const employee = await User.findOne({ _id: employeeId, petrolPumpId })
+            .session(session)
+            .read("primary");
 
         if (!employee) {
             await session.abortTransaction();
@@ -52,7 +54,7 @@ export const startShift = async (req, res) => {
         // Verify if employee has already a ongoing shift
         const existingShift = await Shift.findOne({
             employeeId, petrolPumpId, status: "ONGOING"
-        }).session(session);
+        }).session(session).read("primary");
 
         if (existingShift) {
             await session.abortTransaction();
@@ -60,7 +62,8 @@ export const startShift = async (req, res) => {
         }
 
         const machine = await Machine.findOne({ _id: machineId, petrolPumpId })
-            .session(session);
+            .session(session)
+            .read("primary");
 
         if (!machine) {
             await session.abortTransaction();
@@ -76,7 +79,7 @@ export const startShift = async (req, res) => {
         const nozzles = await Nozzle.find({
             _id: { $in: nozzleIds },
             petrolPumpId
-        }).session(session);
+        }).session(session).read("primary");
 
         if (nozzles.length !== nozzleIds.length) {
             await session.abortTransaction();
@@ -194,10 +197,11 @@ export const endShift = async (req, res) => {
             return res.status(400).json({ message: "Duplicate nozzle received" });
         }
 
-        session.startTransaction();
+        session.startTransaction({ readPreference: "primary" });
 
         const shift = await Shift.findOne({ _id: shiftId, petrolPumpId })
-            .session(session);
+            .session(session)
+            .read("primary");
 
         if (!shift) {
             await session.abortTransaction();
@@ -232,7 +236,7 @@ export const endShift = async (req, res) => {
                 $in: nozzleIds
             },
             petrolPumpId
-        }).populate("tankId").session(session);
+        }).populate("tankId").session(session).read("primary");
 
         const { PETROL, DIESEL, PREMIUM } = await getCurrentFuelPrices(petrolPumpId, session); // Get the latest fuel prices for this pump
 
@@ -318,7 +322,8 @@ export const endShift = async (req, res) => {
         // Decrease the total fuel sold during shift from each tank
         for (const [tankId, quantity] of tankDeductions) {
             const tank = await Tank.findOne({ _id: tankId, petrolPumpId })
-                .session(session);
+                .session(session)
+                .read("primary");
 
             if (!tank) {
                 await session.abortTransaction();

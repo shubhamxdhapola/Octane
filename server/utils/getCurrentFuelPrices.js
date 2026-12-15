@@ -7,18 +7,20 @@ const getCurrentFuelPrices = async (petrolPumpId, session = null) => {
         return f;
     };
 
+    const getLatestPrice = (fuelType) => {
+        const query = FuelPrice.findOne(filter(fuelType))
+            .sort({ effectiveFrom: -1 })
+            .session(session);
+        if (session) {
+            query.read("primary");
+        }
+        return query;
+    };
+
     const [petrol, diesel, premium] = await Promise.all([
-        FuelPrice.findOne(filter("PETROL"))
-            .sort({ effectiveFrom: -1 })
-            .session(session),
-
-        FuelPrice.findOne(filter("DIESEL"))
-            .sort({ effectiveFrom: -1 })
-            .session(session),
-
-        FuelPrice.findOne(filter("PREMIUM"))
-            .sort({ effectiveFrom: -1 })
-            .session(session),
+        getLatestPrice("PETROL"),
+        getLatestPrice("DIESEL"),
+        getLatestPrice("PREMIUM"),
     ]);
 
     return { PETROL: petrol, DIESEL: diesel, PREMIUM: premium };

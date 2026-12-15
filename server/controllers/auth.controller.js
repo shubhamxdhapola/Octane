@@ -24,7 +24,7 @@ export const register = async (req, res) => {
             return res.status(409).json({ message: "Phone number is already registered" });
         }
 
-        session.startTransaction();
+        session.startTransaction({ readPreference: "primary" });
 
         // 1. Create owner user with role 'admin'
         const tempPumpId = new mongoose.Types.ObjectId();

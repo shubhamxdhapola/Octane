@@ -25,7 +25,6 @@ services:
 
     restart: unless-stopped
 
-
   server:
     build:
       context: ./server
@@ -37,7 +36,7 @@ services:
     - .env
 
     ports:
-      - "5000:5000"
+      - "5001:5001"
 
     volumes:
       - ./server:/app
@@ -52,35 +51,84 @@ services:
       - GEMINI_MODEL=${GEMINI_MODEL}
 
     depends_on:
-      mongo:
-        condition: service_healthy
+      mongo-init:
+        condition: service_completed_successfully
 
     restart: unless-stopped
 
-  mongo:
+  mongo1:
     image: mongo:8
-
-    container_name: octane-mongo
-
+    container_name: octane-mongo1
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - "27017:27017"
     volumes:
-      - mongodb_data:/data/db
-
+      - mongo1_data:/data/db
     healthcheck:
-      test:
-        - CMD
-        - mongosh
-        - --quiet
-        - --eval
-        - "db.adminCommand('ping').ok"
-      interval: 10s
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
       timeout: 5s
-      retries: 5
-      start_period: 20s
+      retries: 10
+    
+  mongo2:
+    image: mongo:8
+    container_name: octane-mongo2
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - "27018:27017"
+    volumes:
+      - mongo2_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
-    restart: unless-stopped
+  mongo3:
+    image: mongo:8
+    container_name: octane-mongo3
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - "27019:27017"
+    volumes:
+      - mongo3_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
+  mongo-init:
+    image: mongo:8
+    container_name: octane-mongo-init
+    depends_on:
+      mongo1:
+        condition: service_healthy
+      mongo2:
+        condition: service_healthy
+      mongo3:
+        condition: service_healthy
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        mongosh --host mongo1:27017 --quiet --eval '
+          rs.initiate({
+            _id: "rs0",
+            members: [
+              { _id: 0, host: "mongo1:27017" },
+              { _id: 1, host: "mongo2:27017" },
+              { _id: 2, host: "mongo3:27017" }
+            ]
+          })
+        '
+        until mongosh --host mongo1:27017 --quiet --eval 'quit(db.hello().primary ? 0 : 1)'; do
+          sleep 2
+        done
+    restart: "no"
 
 volumes:
-  mongodb_data:
+  mongo1_data:
+  mongo2_data:
+  mongo3_data:
   client_node_modules:
   server_node_modules:

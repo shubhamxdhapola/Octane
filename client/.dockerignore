@@ -1,0 +1,5 @@
+.env
+.git
+.env.example
+npm-debug.log
+coverage

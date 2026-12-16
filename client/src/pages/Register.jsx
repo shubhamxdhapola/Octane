@@ -5,6 +5,7 @@ import {
   FiEye,
   FiEyeOff,
   FiLock,
+  FiMail,
   FiPhone,
   FiUser,
   FiMapPin,
@@ -25,6 +26,7 @@ export default function Register() {
 
   const [form, setForm] = useState({
     name: "",
+    email: "",
     phone: "",
     password: "",
     pumpName: "",
@@ -56,13 +58,19 @@ export default function Register() {
 
     const nameTrim = (form.name || "").trim();
     if (!nameTrim || nameTrim.length < 3) {
-      showErrorToast("Owner full name must be at least 3 characters");
+      showErrorToast("Full name must be at least 3 characters");
+      return;
+    }
+
+    const emailTrim = (form.email || "").trim().toLowerCase();
+    if (!emailTrim || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrim)) {
+      showErrorToast("Enter a valid email address");
       return;
     }
 
     const phoneTrim = (form.phone || "").trim();
     if (!/^[6-9]\d{9}$/.test(phoneTrim)) {
-      showErrorToast("Enter a valid 10-digit Indian phone number");
+      showErrorToast("Enter a valid 10-digit phone number");
       return;
     }
 
@@ -71,23 +79,30 @@ export default function Register() {
       return;
     }
 
-    // Check if phone number already exists before proceeding to Step 2
+    // Check if phone number and email already exist before proceeding to Step 2
     try {
       setCheckingPhone(true);
-      const { data } = await axiosInstance.post(API_PATHS.AUTH.CHECK_PHONE, {
-        phone: phoneTrim,
-      });
+      const [phoneRes, emailRes] = await Promise.all([
+        axiosInstance.post(API_PATHS.AUTH.CHECK_PHONE, { phone: phoneTrim }),
+        axiosInstance.post(API_PATHS.AUTH.CHECK_EMAIL, { email: emailTrim }),
+      ]);
 
-      if (data?.available) {
-        setStep(2);
-      } else {
-        showErrorToast(data?.message || "Phone number is already registered");
+      if (!phoneRes.data?.available) {
+        showErrorToast(phoneRes.data?.message || "Phone number is already registered");
+        return;
       }
+
+      if (!emailRes.data?.available) {
+        showErrorToast(emailRes.data?.message || "Email is already registered");
+        return;
+      }
+
+      setStep(2);
     } catch (err) {
       const errorMsg =
         err.response?.data?.message ||
         err.message ||
-        "Phone number is already registered";
+        "Phone number or email is already registered";
       showErrorToast(errorMsg);
     } finally {
       setCheckingPhone(false);
@@ -127,7 +142,7 @@ export default function Register() {
 
     const pincodeTrim = (form.pincode || "").trim();
     if (!/^[1-9][0-9]{5}$/.test(pincodeTrim)) {
-      showErrorToast("Enter a valid 6-digit Indian pincode");
+      showErrorToast("Enter a valid 6-digit pincode");
       return;
     }
 
@@ -135,6 +150,7 @@ export default function Register() {
       const payload = {
         name: form.name.trim(),
         ownerName: form.name.trim(),
+        email: form.email.trim().toLowerCase(),
         phone: form.phone.trim(),
         password: form.password,
         pumpName: pumpNameTrim,
@@ -147,7 +163,7 @@ export default function Register() {
 
 
       const user = await dispatch(registerOwner(payload)).unwrap();
-      showSuccessToast("Owner account and petrol pump registered successfully!");
+      showSuccessToast("Registered successfully!");
       navigate(user.role === "admin" ? "/admin/dashboard" : "/employee/my-shifts");
     } catch (err) {
       showErrorToast(err || "Unable to register");
@@ -220,7 +236,7 @@ export default function Register() {
 
           {/* STEP 1: Owner Information */}
           {step === 1 && (
-            <form onSubmit={handleNextStep} className="mt-8 space-y-6">
+            <form onSubmit={handleNextStep} className="mt-8 space-y-5">
               <label className="block">
                 <span className="block text-xs font-bold uppercase tracking-wider text-muted mb-2">
                   Full Name
@@ -233,6 +249,23 @@ export default function Register() {
                     placeholder="e.g. Vikram Sharma"
                     value={form.name}
                     onChange={(e) => updateField("name", e.target.value)}
+                    required
+                  />
+                </div>
+              </label>
+
+              <label className="block">
+                <span className="block text-xs font-bold uppercase tracking-wider text-muted mb-2">
+                  Email Address
+                </span>
+                <div className="relative">
+                  <FiMail className="absolute left-4 top-1/2 -translate-y-1/2 text-lg text-slate-400" />
+                  <input
+                    type="email"
+                    className="w-full rounded-lg border border-slate-200 bg-white py-3.5 pl-11 pr-4 text-sm text-ink outline-none transition placeholder:text-slate-400 focus:border-brand focus:ring-4 focus:ring-blue-100"
+                    placeholder="e.g. vikram@example.com"
+                    value={form.email}
+                    onChange={(e) => updateField("email", e.target.value)}
                     required
                   />
                 </div>
@@ -286,7 +319,7 @@ export default function Register() {
                 disabled={checkingPhone}
                 className="w-full rounded-lg bg-brand py-3.5 text-sm font-semibold text-white shadow-lg shadow-blue-500/20 transition hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2 pt-3"
               >
-                <span>{checkingPhone ? "Verifying Phone..." : "Pump Details"}</span>
+                <span>{checkingPhone ? "Verifying Details..." : "Pump Details"}</span>
                 {!checkingPhone && <FiArrowRight className="text-base" />}
               </button>
             </form>

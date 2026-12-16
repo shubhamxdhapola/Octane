@@ -1,14 +1,19 @@
 import express from 'express'
 import { authenticate } from '../middlewares/authenticate.middleware.js';
-import { changePassword, checkPhoneAvailability, getUserInfo, login, logout, register } from '../controllers/auth.controller.js';
+import { changePassword, checkEmailAvailability, checkPhoneAvailability, getUserInfo, login, logout, register } from '../controllers/auth.controller.js';
 import validate from '../middlewares/validate.middleware.js';
-import { changePasswordSchema, checkPhoneSchema, loginSchema, registerOwnerSchema } from '../validations/auth.validation.js';
+import { changePasswordSchema, checkEmailSchema, checkPhoneSchema, loginSchema, registerOwnerSchema } from '../validations/auth.validation.js';
 
 const router = express.Router();
 
 router.post('/check-phone',
     validate(checkPhoneSchema),
     checkPhoneAvailability
+)
+
+router.post('/check-email',
+    validate(checkEmailSchema),
+    checkEmailAvailability
 )
 
 router.post('/logout', logout)

@@ -8,7 +8,7 @@ services:
     container_name: octane-client
 
     env_file:
-    - .env
+      - .env
 
     ports:
       - "5173:5173"
@@ -33,7 +33,7 @@ services:
     container_name: octane-server
 
     env_file:
-    - .env
+      - .env
 
     ports:
       - "5001:5001"
@@ -49,37 +49,42 @@ services:
       - CLIENT_URL=${CLIENT_URL}
       - GEMINI_API_KEY=${GEMINI_API_KEY}
       - GEMINI_MODEL=${GEMINI_MODEL}
+      - REDIS_URL=${REDIS_URL}
+      - EMAIL_USER=${EMAIL_USER}
+      - EMAIL_PASSWORD=${EMAIL_PASSWORD}
 
     depends_on:
       mongo-init:
         condition: service_completed_successfully
+      redis:
+        condition: service_healthy
 
     restart: unless-stopped
 
   mongo1:
     image: mongo:8
     container_name: octane-mongo1
-    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    command: [ "mongod", "--replSet", "rs0", "--bind_ip_all" ]
     ports:
       - "27017:27017"
     volumes:
       - mongo1_data:/data/db
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      test: [ "CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok" ]
       interval: 5s
       timeout: 5s
       retries: 10
-    
+
   mongo2:
     image: mongo:8
     container_name: octane-mongo2
-    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    command: [ "mongod", "--replSet", "rs0", "--bind_ip_all" ]
     ports:
       - "27018:27017"
     volumes:
       - mongo2_data:/data/db
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      test: [ "CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok" ]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -87,13 +92,13 @@ services:
   mongo3:
     image: mongo:8
     container_name: octane-mongo3
-    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    command: [ "mongod", "--replSet", "rs0", "--bind_ip_all" ]
     ports:
       - "27019:27017"
     volumes:
       - mongo3_data:/data/db
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      test: [ "CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok" ]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -108,7 +113,7 @@ services:
         condition: service_healthy
       mongo3:
         condition: service_healthy
-    entrypoint: ["/bin/bash", "-c"]
+    entrypoint: [ "/bin/bash", "-c" ]
     command:
       - |
         mongosh --host mongo1:27017 --quiet --eval '
@@ -126,9 +131,55 @@ services:
         done
     restart: "no"
 
+  worker:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+
+    container_name: octane-email-worker
+
+    command: [ "node", "workers/email.worker.js" ]
+
+    env_file:
+      - .env
+
+    environment:
+      - REDIS_URL=${REDIS_URL}
+      - EMAIL_USER=${EMAIL_USER}
+      - EMAIL_PASSWORD=${EMAIL_PASSWORD}
+
+    depends_on:
+      redis:
+        condition: service_healthy
+
+    volumes:
+      - ./server:/app
+      - server_node_modules:/app/node_modules
+
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: octane-redis
+
+    ports:
+      - "6379:6379"
+
+    volumes:
+      - redis_data:/data
+
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+    restart: unless-stopped
+
 volumes:
   mongo1_data:
   mongo2_data:
   mongo3_data:
   client_node_modules:
   server_node_modules:
+  redis_data:

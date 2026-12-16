@@ -3,15 +3,18 @@ import User from "../models/user.model.js";
 import PetrolPump from "../models/petrol.pump.model.js";
 import { generateToken } from "../utils/generateToken.js";
 import { saveCookie } from "../utils/saveCookie.js";
+import { emailQueue } from "../queues/email.queue.js";
 
 export const register = async (req, res) => {
     const session = await mongoose.startSession();
     try {
         const {
             ownerName,
+            name,
             phone,
             password,
             petrolPumpName,
+            pumpName,
             address,
             city,
             state,
@@ -19,9 +22,18 @@ export const register = async (req, res) => {
             email,
         } = req.body;
 
-        const existingUser = await User.findOne({ phone });
+        const resolvedOwnerName = ownerName || name;
+        const resolvedPumpName = petrolPumpName || pumpName;
+
+        const existingUser = await User.findOne({
+            $or: [{ phone }, ...(email ? [{ email }] : [])],
+        });
         if (existingUser) {
-            return res.status(409).json({ message: "Phone number is already registered" });
+            const message =
+                existingUser.phone === phone
+                    ? "Phone number is already registered"
+                    : "Email is already registered";
+            return res.status(409).json({ message });
         }
 
         session.startTransaction({ readPreference: "primary" });
@@ -31,8 +43,9 @@ export const register = async (req, res) => {
         const [newUser] = await User.create(
             [
                 {
-                    name: ownerName,
+                    name: resolvedOwnerName,
                     phone,
+                    email,
                     password,
                     role: "admin",
                     petrolPumpId: tempPumpId,
@@ -46,7 +59,7 @@ export const register = async (req, res) => {
             [
                 {
                     _id: tempPumpId,
-                    name: petrolPumpName,
+                    name: resolvedPumpName,
                     ownerId: newUser._id,
                     address,
                     city,
@@ -64,12 +77,31 @@ export const register = async (req, res) => {
         const token = generateToken(newUser._id, newUser.tokenVersion);
         saveCookie(token, req, res);
 
+        if (email) {
+            try {
+                await emailQueue.add(
+                    "welcome-email",
+                    {
+                        name: resolvedOwnerName,
+                        email,
+                        userId: newUser._id.toString(),
+                    },
+                    {
+                        jobId: `welcome-${newUser._id}`,
+                    }
+                );
+            } catch (queueError) {
+                console.error("Failed to enqueue welcome email:", queueError.message);
+            }
+        }
+
         return res.status(201).json({
             token,
             user: {
                 id: newUser._id,
                 name: newUser.name,
                 phone: newUser.phone,
+                email: newUser.email,
                 role: newUser.role,
                 isActive: newUser.isActive,
                 petrolPumpId: newPump._id,
@@ -84,7 +116,16 @@ export const register = async (req, res) => {
             message: "Petrol pump registered successfully",
         });
     } catch (error) {
-        await session.abortTransaction();
+        if (session.inTransaction()) {
+            await session.abortTransaction();
+        }
+        if (error?.code === 11000) {
+            const field = Object.keys(error.keyPattern || error.keyValue || {})[0];
+            const message = field === "email"
+                ? "Email is already registered"
+                : "Phone number is already registered";
+            return res.status(409).json({ message });
+        }
         console.log("Error in register controller : ", error);
         return res.status(500).json({ message: "Internal server error" });
     } finally {
@@ -125,6 +166,7 @@ export const login = async (req, res) => {
                 id: user?._id,
                 name: user?.name,
                 phone: user?.phone,
+                email: user?.email,
                 role: user?.role,
                 isActive: user?.isActive,
                 petrolPumpId: pump?._id || user.petrolPumpId,
@@ -172,6 +214,7 @@ export const getUserInfo = (req, res) => {
             _id: user._id,
             name: user.name,
             phone: user.phone,
+            email: user.email,
             role: user.role,
             isActive: user.isActive,
             petrolPumpId: pump?._id || user.petrolPumpId,
@@ -252,6 +295,33 @@ export const checkPhoneAvailability = async (req, res) => {
         });
     } catch (error) {
         console.error("Error in checkPhoneAvailability controller:", error);
+        return res.status(500).json({ message: "Internal server error" });
+    }
+};
+
+export const checkEmailAvailability = async (req, res) => {
+    try {
+        const { email } = req.body;
+        const cleanEmail = (email || "").trim().toLowerCase();
+
+        if (!cleanEmail) {
+            return res.status(400).json({ message: "Email is required" });
+        }
+
+        const existingUser = await User.findOne({ email: cleanEmail });
+        if (existingUser) {
+            return res.status(409).json({
+                available: false,
+                message: "Email is already registered"
+            });
+        }
+
+        return res.status(200).json({
+            available: true,
+            message: "Email is available"
+        });
+    } catch (error) {
+        console.error("Error in checkEmailAvailability controller:", error);
         return res.status(500).json({ message: "Internal server error" });
     }
 };

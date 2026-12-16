@@ -43,7 +43,7 @@ export default function Login() {
 
     try {
       const user = await dispatch(loginUser({ phone: phoneTrim, password: pass })).unwrap();
-      showSuccessToast("Connected to Octane");
+      showSuccessToast(`Welcome back`);
       navigate(
         user.role === "admin" ? "/admin/dashboard" : "/employee/my-shifts",
       );

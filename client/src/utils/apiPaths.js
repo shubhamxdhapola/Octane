@@ -3,6 +3,7 @@ export const API_PATHS = {
     LOGIN: '/api/auth/login',
     REGISTER: '/api/auth/register',
     CHECK_PHONE: '/api/auth/check-phone',
+    CHECK_EMAIL: '/api/auth/check-email',
     LOGOUT: '/api/auth/logout',
     GET_PROFILE: '/api/auth/get-user-info',
     CHANGE_PASSWORD: '/api/auth/change-password',

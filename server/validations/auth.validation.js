@@ -85,11 +85,11 @@ export const registerOwnerSchema = z.object({
         .regex(/^[1-9][0-9]{5}$/, "Enter a valid 6-digit Indian pincode"),
 
     email: z
-        .string()
+        .string({ error: "Email is required" })
         .trim()
-        .email("Enter a valid email address")
-        .optional()
-        .or(z.literal("")),
+        .toLowerCase()
+        .min(1, "Email is required")
+        .email("Enter a valid email address"),
 }).refine((data) => Boolean(data.name || data.ownerName), {
     message: "Owner name is required",
     path: ["name"],
@@ -103,4 +103,13 @@ export const checkPhoneSchema = z.object({
         .string({ error: "Phone number is required" })
         .trim()
         .regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit Indian phone number"),
-});
+});
+
+export const checkEmailSchema = z.object({
+    email: z
+        .string({ error: "Email is required" })
+        .trim()
+        .toLowerCase()
+        .min(1, "Email is required")
+        .email("Enter a valid email address"),
+});

@@ -16,6 +16,14 @@ const userSchema = new mongoose.Schema({
         trim: true,
         match: [/^[6-9]\d{9}$/, "Invalid phone number"]
     },
+    email: {
+        type: String,
+        trim: true,
+        lowercase: true,
+        unique: true,
+        sparse: true,
+        match: [/^\S+@\S+\.\S+$/, "Invalid email address"]
+    },
     password: {
         type: String,
         required: true,

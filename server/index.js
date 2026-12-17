@@ -13,9 +13,12 @@ import reportRoutes from './routes/report.routes.js'
 import dashboardRoutes from './routes/dashboard.routes.js'
 import aiRoutes from './routes/ai.routes.js'
 import petrolPumpRoutes from './routes/petrol.pump.routes.js'
+import { rateLimiter } from './middlewares/rateLimit.middleware.js'
 
 const app = express();
 const PORT = process.env.PORT
+
+app.set('trust proxy', 1);
 
 app.use(express.json());
 app.use(cookieParser())
@@ -34,6 +37,8 @@ app.use(cors({
     },
     credentials: true
 }))
+
+app.use('/api', rateLimiter({ windowSeconds: 60, limit: 100, prefix: 'api' }));
 
 app.get('/api', (req, res) => {
     return res.status(200).json({ message: "Welcome to Octane" })

@@ -3,8 +3,10 @@ import { authenticate } from '../middlewares/authenticate.middleware.js';
 import { changePassword, checkEmailAvailability, checkPhoneAvailability, getUserInfo, login, logout, register } from '../controllers/auth.controller.js';
 import validate from '../middlewares/validate.middleware.js';
 import { changePasswordSchema, checkEmailSchema, checkPhoneSchema, loginSchema, registerOwnerSchema } from '../validations/auth.validation.js';
+import { rateLimiter } from '../middlewares/rateLimit.middleware.js';
 
 const router = express.Router();
+const authLimiter = rateLimiter({ windowSeconds: 15 * 60, limit: 15, prefix: 'auth' });
 
 router.post('/check-phone',
     validate(checkPhoneSchema),
@@ -20,11 +22,13 @@ router.post('/logout', logout)
 router.get('/get-user-info', authenticate, getUserInfo)
 
 router.post('/register',
+    authLimiter,
     validate(registerOwnerSchema),
     register
 )
 
 router.post('/login', 
+    authLimiter,
     validate(loginSchema), 
     login
 )

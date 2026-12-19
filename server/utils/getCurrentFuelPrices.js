@@ -1,6 +1,17 @@
 import FuelPrice from "../models/fuel.price.model.js";
+import { getCache, setCache } from "./cache.js";
 
 const getCurrentFuelPrices = async (petrolPumpId, session = null) => {
+    const pumpId = petrolPumpId?._id || petrolPumpId || "global";
+    const cacheKey = `cache:pump:${pumpId}:fuel-prices:current`;
+
+    if (!session) {
+        const cachedPrices = await getCache(cacheKey);
+        if (cachedPrices) {
+            return cachedPrices;
+        }
+    }
+
     const filter = (fuelType) => {
         const f = { fuelType };
         if (petrolPumpId) f.petrolPumpId = petrolPumpId;
@@ -23,7 +34,13 @@ const getCurrentFuelPrices = async (petrolPumpId, session = null) => {
         getLatestPrice("PREMIUM"),
     ]);
 
-    return { PETROL: petrol, DIESEL: diesel, PREMIUM: premium };
+    const prices = { PETROL: petrol, DIESEL: diesel, PREMIUM: premium };
+
+    if (!session) {
+        await setCache(cacheKey, prices, 300);
+    }
+
+    return prices;
 };
 
 export default getCurrentFuelPrices

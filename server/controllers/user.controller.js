@@ -1,5 +1,12 @@
 import mongoose from "mongoose"
 import User from "../models/user.model.js"
+import { deleteCache } from "../utils/cache.js"
+import { PERIOD_PRESETS } from "../utils/getDateRange.js"
+
+const invalidateDashboardCache = async (petrolPumpId) => {
+    const pumpId = petrolPumpId?._id || petrolPumpId;
+    await deleteCache(PERIOD_PRESETS.map((p) => `cache:pump:${pumpId}:dashboard:${p}`));
+};
 
 export const createUser = async (req, res) => {
     try {
@@ -100,6 +107,8 @@ export const updateUser = async (req, res) => {
             return res.status(404).json({ message: "User not found" })
         }
 
+        await invalidateDashboardCache(petrolPumpId);
+
         return res.status(200).json({ updatedUser, message: "User updated successfully" })
     } catch (error) {
         console.log("Error in updateUser controller : ", error)
@@ -120,6 +129,7 @@ export const deleteUser = async (req, res) => {
         if (!user) {
             return res.status(404).json({ message: "User not found" })
         }
+        await invalidateDashboardCache(petrolPumpId);
         return res.status(200).json({ message: "User deleted successfully" })
     } catch (error) {
         console.log("Error in deleteUser controller : ", error)

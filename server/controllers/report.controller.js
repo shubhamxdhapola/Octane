@@ -2,12 +2,23 @@ import mongoose from "mongoose";
 import Shift from "../models/shift.model.js";
 import TankRefill from "../models/tank.refill.model.js";
 import { exportRefillExcel, exportSalesExcel } from "../utils/exportExcelSheets.js";
-import getDateRange from "../utils/getDateRange.js";
+import getDateRange, { PERIOD_PRESETS } from "../utils/getDateRange.js";
+import { getCache, setCache } from "../utils/cache.js";
 
 export const getSalesReport = async (req, res) => {
     try {
         const petrolPumpId = req.user.petrolPumpId;
+        const pumpId = petrolPumpId?._id || petrolPumpId;
         const { period, startDate, endDate, download } = req.query;
+        const shouldCache = download !== "true" && !startDate && !endDate && (!period || PERIOD_PRESETS.includes(period));
+        const cacheKey = `cache:pump:${pumpId}:reports:sales:${period || "default"}`;
+
+        if (shouldCache) {
+            const cachedData = await getCache(cacheKey);
+            if (cachedData) {
+                return res.status(200).json(cachedData);
+            }
+        }
 
         const {
             startDate: start,
@@ -138,7 +149,12 @@ export const getSalesReport = async (req, res) => {
             );
         }
 
-        return res.status(200).json({ report, totals });
+        const responseData = { report, totals };
+        if (shouldCache) {
+            await setCache(cacheKey, responseData, 300);
+        }
+
+        return res.status(200).json(responseData);
 
     } catch (error) {
         console.log("Error in getSalesReport controller :", error);
@@ -149,7 +165,17 @@ export const getSalesReport = async (req, res) => {
 export const getRefillReport = async (req, res) => {
     try {
         const petrolPumpId = req.user.petrolPumpId;
+        const pumpId = petrolPumpId?._id || petrolPumpId;
         const { period, startDate, endDate, download } = req.query;
+        const shouldCache = download !== "true" && !startDate && !endDate && (!period || PERIOD_PRESETS.includes(period));
+        const cacheKey = `cache:pump:${pumpId}:reports:refills:${period || "default"}`;
+
+        if (shouldCache) {
+            const cachedData = await getCache(cacheKey);
+            if (cachedData) {
+                return res.status(200).json(cachedData);
+            }
+        }
 
         const {
             startDate: start,
@@ -194,7 +220,12 @@ export const getRefillReport = async (req, res) => {
             );
         }
 
-        return res.status(200).json({ report, totals });
+        const responseData = { report, totals };
+        if (shouldCache) {
+            await setCache(cacheKey, responseData, 300);
+        }
+
+        return res.status(200).json(responseData);
 
     } catch (error) {
         console.log("Error in getRefillReport controller :", error);

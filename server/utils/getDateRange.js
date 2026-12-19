@@ -1,4 +1,6 @@
 
+export const PERIOD_PRESETS = ['today', 'yesterday', '7', 'week', '15', '30', 'month'];
+
 const getDateRange = (period, startDate, endDate) => {
     const OFFSET_MS = 5.5 * 60 * 60 * 1000; // India Offset (+05:30)
 

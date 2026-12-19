@@ -6,6 +6,8 @@ import Nozzle from "../models/nozzle.model.js";
 import Tank from "../models/tank.model.js";
 import FuelPrice from "../models/fuel.price.model.js";
 import getCurrentFuelPrices from "../utils/getCurrentFuelPrices.js";
+import { deleteCache } from "../utils/cache.js";
+import { PERIOD_PRESETS } from "../utils/getDateRange.js";
 
 export const startShift = async (req, res) => {
 
@@ -138,6 +140,10 @@ export const startShift = async (req, res) => {
         );
 
         await session.commitTransaction();
+        const pumpId = petrolPumpId?._id || petrolPumpId;
+        await deleteCache(
+            PERIOD_PRESETS.map((p) => `cache:pump:${pumpId}:dashboard:${p}`)
+        );
 
         await shift[0].populate([
             {
@@ -349,6 +355,13 @@ export const endShift = async (req, res) => {
 
         await shift.save({ session });
         await session.commitTransaction();
+        const pumpId = petrolPumpId?._id || petrolPumpId;
+        await deleteCache([
+            `cache:pump:${pumpId}:machines:sales-summary`,
+            ...PERIOD_PRESETS.map((p) => `cache:pump:${pumpId}:reports:sales:${p}`),
+            `cache:pump:${pumpId}:reports:sales:default`,
+            ...PERIOD_PRESETS.map((p) => `cache:pump:${pumpId}:dashboard:${p}`),
+        ]);
 
         await shift.populate([
             {

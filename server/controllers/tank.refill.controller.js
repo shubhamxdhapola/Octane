@@ -1,6 +1,17 @@
 import mongoose from "mongoose";
 import Tank from "../models/tank.model.js";
 import TankRefill from "../models/tank.refill.model.js";
+import { deleteCache } from "../utils/cache.js";
+import { PERIOD_PRESETS } from "../utils/getDateRange.js";
+
+const invalidateRefillCaches = async (petrolPumpId) => {
+    const pumpId = petrolPumpId?._id || petrolPumpId;
+    await deleteCache([
+        ...PERIOD_PRESETS.map((p) => `cache:pump:${pumpId}:reports:refills:${p}`),
+        `cache:pump:${pumpId}:reports:refills:default`,
+        ...PERIOD_PRESETS.map((p) => `cache:pump:${pumpId}:dashboard:${p}`),
+    ]);
+};
 
 export const getRefills = async (req, res) => {
     try {
@@ -100,6 +111,7 @@ export const createRefill = async (req, res) => {
         );
 
         await session.commitTransaction();
+        await invalidateRefillCaches(petrolPumpId);
 
         await refill[0].populate(
             "tankId",
@@ -196,6 +208,7 @@ export const updateRefill = async (req, res) => {
         );
 
         await session.commitTransaction();
+        await invalidateRefillCaches(petrolPumpId);
 
         return res.status(200).json({
             refill: updatedRefill,
@@ -259,6 +272,7 @@ export const deleteRefill = async (req, res) => {
         );
 
         await session.commitTransaction();
+        await invalidateRefillCaches(petrolPumpId);
         return res.status(200).json({ message: "Refill deleted successfully", });
 
     } catch (error) {

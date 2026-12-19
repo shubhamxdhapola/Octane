@@ -1,6 +1,20 @@
 import mongoose from "mongoose"
 import Tank from "../models/tank.model.js"
 import Nozzle from "../models/nozzle.model.js"
+import { deleteCache } from "../utils/cache.js"
+import { PERIOD_PRESETS } from "../utils/getDateRange.js"
+
+const invalidateTankCaches = async (petrolPumpId, includeRefillReports = false) => {
+    const pumpId = petrolPumpId?._id || petrolPumpId;
+    const keys = PERIOD_PRESETS.map((p) => `cache:pump:${pumpId}:dashboard:${p}`);
+    if (includeRefillReports) {
+        keys.push(
+            ...PERIOD_PRESETS.map((p) => `cache:pump:${pumpId}:reports:refills:${p}`),
+            `cache:pump:${pumpId}:reports:refills:default`
+        );
+    }
+    await deleteCache(keys);
+};
 
 export const getTanks = async (req, res) => {
     try {
@@ -51,6 +65,7 @@ export const createTank = async (req, res) => {
             currentQuantity,
             petrolPumpId,
         })
+        await invalidateTankCaches(petrolPumpId);
         return res.status(201).json({ newTank, message: "Tank created successfully" })
 
     } catch (error) {
@@ -110,6 +125,8 @@ export const updateTank = async (req, res) => {
             { runValidators: true, returnDocument: 'after' }
         )
 
+        await invalidateTankCaches(petrolPumpId, true);
+
         return res.status(200).json({
             updatedTank, message: "Tank updated successfully"
         })
@@ -145,6 +162,7 @@ export const deleteTank = async (req, res) => {
             });
         }
         await Tank.findOneAndDelete({ _id: tankId, petrolPumpId })
+        await invalidateTankCaches(petrolPumpId, true);
         return res.status(200).json({ message: "Tank deleted successfully" })
 
     } catch (error) {

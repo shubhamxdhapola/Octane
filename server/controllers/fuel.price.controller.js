@@ -1,5 +1,6 @@
 import FuelPrice from "../models/fuel.price.model.js";
 import getCurrentFuelPrices from "../utils/getCurrentFuelPrices.js";
+import { deleteCache, getCache, setCache } from "../utils/cache.js";
 
 export const getCurrentPrices = async (req, res) => {
     try {
@@ -28,6 +29,13 @@ export const createPrice = async (req, res) => {
             fuelType,
             ...(effectiveFrom ? { effectiveFrom } : {})
         });
+        const pumpId = petrolPumpId?._id || petrolPumpId;
+        await deleteCache([
+            `cache:pump:${pumpId}:fuel-prices:current`,
+            ...["ALL", "PETROL", "DIESEL", "PREMIUM"].map(
+                (type) => `cache:pump:${pumpId}:fuel-prices:history:${type}`
+            ),
+        ]);
         return res.status(201).json({ fuelPrice, message: `${fuelType} price updated successfully` });
     } catch (error) {
         console.log("Error in createPrice controller : ", error);
@@ -45,11 +53,21 @@ export const getPriceHistory = async (req, res) => {
             return res.status(400).json({ message: "Invalid fuel type" });
         }
 
+        const pumpId = petrolPumpId?._id || petrolPumpId;
+        const cacheKey = `cache:pump:${pumpId}:fuel-prices:history:${fuelType || 'ALL'}`;
+        const cachedData = await getCache(cacheKey);
+        if (cachedData) {
+            return res.status(200).json(cachedData);
+        }
+
         const filter = { petrolPumpId };
         if (fuelType) filter.fuelType = fuelType;
 
         const priceHistory = await FuelPrice.find(filter).sort({ effectiveFrom: -1 });
-        return res.status(200).json({ priceHistory });
+        const responseData = { priceHistory };
+        await setCache(cacheKey, responseData, 300);
+
+        return res.status(200).json(responseData);
     } catch (error) {
         console.log("Error in getPriceHistory controller:", error);
         return res.status(500).json({ message: "Internal server error" });

@@ -2,7 +2,16 @@ import mongoose from "mongoose";
 import Machine from "../models/machine.model.js";
 import Nozzle from "../models/nozzle.model.js";
 import Shift from "../models/shift.model.js";
-import getDateRange from "../utils/getDateRange.js";
+import getDateRange, { PERIOD_PRESETS } from "../utils/getDateRange.js";
+import { deleteCache, getCache, setCache } from "../utils/cache.js";
+
+const invalidateMachineCaches = async (petrolPumpId) => {
+    const pumpId = petrolPumpId?._id || petrolPumpId;
+    await deleteCache([
+        `cache:pump:${pumpId}:machines:sales-summary`,
+        ...PERIOD_PRESETS.map((p) => `cache:pump:${pumpId}:dashboard:${p}`),
+    ]);
+};
 
 export const getMachines = async (req, res) => {
     try {
@@ -52,6 +61,8 @@ export const createMachine = async (req, res) => {
             machineNumber,
             petrolPumpId,
         });
+
+        await invalidateMachineCaches(petrolPumpId);
 
         return res.status(201).json({
             machine: newMachine,
@@ -118,6 +129,8 @@ export const updateMachine = async (req, res) => {
             { runValidators: true, returnDocument: "after", }
         );
 
+        await invalidateMachineCaches(petrolPumpId);
+
         return res.status(200).json({
             machine: updatedMachine,
             message: "Machine updated successfully",
@@ -164,6 +177,7 @@ export const deleteMachine = async (req, res) => {
         }
 
         await Machine.findOneAndDelete({ _id: machineId, petrolPumpId });
+        await invalidateMachineCaches(petrolPumpId);
         return res.status(200).json({ message: "Machine deleted successfully" });
 
     } catch (error) {
@@ -175,6 +189,13 @@ export const deleteMachine = async (req, res) => {
 export const getMachineSalesSummary = async (req, res) => {
     try {
         const petrolPumpId = req.user.petrolPumpId;
+        const pumpId = petrolPumpId?._id || petrolPumpId;
+        const cacheKey = `cache:pump:${pumpId}:machines:sales-summary`;
+        const cachedSummary = await getCache(cacheKey);
+        if (cachedSummary) {
+            return res.status(200).json(cachedSummary);
+        }
+
         const machines = await Machine.find({ petrolPumpId }).sort({ name: 1 });
         
         const ranges = {
@@ -217,6 +238,8 @@ export const getMachineSalesSummary = async (req, res) => {
                 thirty: thirtyMap[idStr] || 0
             };
         });
+
+        await setCache(cacheKey, summary, 120);
 
         return res.status(200).json(summary);
     } catch (error) {

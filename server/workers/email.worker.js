@@ -1,6 +1,6 @@
 import { Worker } from 'bullmq';
 import { redisConnection } from '../configs/redis.js';
-import { sendWelcomeEmail } from '../services/email.service.js';
+import { sendOtpEmail, sendWelcomeEmail } from '../services/email.service.js';
 
 const emailWorker = new Worker(
     'email-queue',
@@ -13,6 +13,9 @@ const emailWorker = new Worker(
 
             case 'welcome-email':
                 return await sendWelcomeEmail(job.data);
+
+            case 'otp-email':
+                return await sendOtpEmail(job.data);
 
             default:
                 throw new Error(`Unknown email job: ${job.name}`);

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { useSelector } from "react-redux";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { showSuccessToast, showErrorToast } from "../../utils/helper";
@@ -133,9 +134,13 @@ function MarkdownResponse({ content, isNew, onComplete }) {
   );
 }
 
-export default function Chat() {
+function ChatWorkspace({ userId }) {
+  const sessionsKey = `octane_chat_sessions_${userId}`;
+  const activeSessionKey = `octane_chat_active_session_id_${userId}`;
+  const sidebarKey = `octane_chat_sidebar_open_${userId}`;
+
   const [sessions, setSessions] = useState(() => {
-    const saved = localStorage.getItem("octane_chat_sessions") || localStorage.getItem("sai_chat_sessions");
+    const saved = localStorage.getItem(sessionsKey);
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
@@ -157,14 +162,19 @@ export default function Chat() {
   });
 
   const [activeSessionId, setActiveSessionId] = useState(() => {
-    const savedActive = localStorage.getItem("octane_chat_active_session_id") || localStorage.getItem("sai_chat_active_session_id");
+    const savedActive = localStorage.getItem(activeSessionKey);
     if (savedActive) return savedActive;
     return sessions[0]?.id || "";
   });
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(() => {
-    const saved = localStorage.getItem("octane_chat_sidebar_open") || localStorage.getItem("sai_chat_sidebar_open");
-    return saved !== null ? JSON.parse(saved) : false;
+    const saved = localStorage.getItem(sidebarKey);
+    if (saved === null) return false;
+    try {
+      return JSON.parse(saved);
+    } catch {
+      return false;
+    }
   });
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -192,10 +202,20 @@ export default function Chat() {
     };
   }, []);
 
+  // Remove legacy global unscoped keys so prior shared history is not exposed
+  useEffect(() => {
+    localStorage.removeItem("octane_chat_sessions");
+    localStorage.removeItem("octane_chat_active_session_id");
+    localStorage.removeItem("octane_chat_sidebar_open");
+    localStorage.removeItem("sai_chat_sessions");
+    localStorage.removeItem("sai_chat_active_session_id");
+    localStorage.removeItem("sai_chat_sidebar_open");
+  }, []);
+
   // Sync sidebar open state to localStorage
   useEffect(() => {
-    localStorage.setItem("octane_chat_sidebar_open", JSON.stringify(isSidebarOpen));
-  }, [isSidebarOpen]);
+    localStorage.setItem(sidebarKey, JSON.stringify(isSidebarOpen));
+  }, [isSidebarOpen, sidebarKey]);
 
   const activeSession = sessions.find((s) => s.id === activeSessionId) ||
     sessions[0] || { messages: [] };
@@ -211,13 +231,13 @@ export default function Chat() {
 
   // Sync sessions to localStorage
   useEffect(() => {
-    localStorage.setItem("octane_chat_sessions", JSON.stringify(sessions));
-  }, [sessions]);
+    localStorage.setItem(sessionsKey, JSON.stringify(sessions));
+  }, [sessions, sessionsKey]);
 
   // Sync activeSessionId to localStorage
   useEffect(() => {
-    localStorage.setItem("octane_chat_active_session_id", activeSessionId);
-  }, [activeSessionId]);
+    localStorage.setItem(activeSessionKey, activeSessionId);
+  }, [activeSessionId, activeSessionKey]);
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -718,4 +738,11 @@ export default function Chat() {
       </div>
     </div>
   );
+}
+
+export default function Chat() {
+  const user = useSelector((state) => state.auth.user);
+  const userId = user?.id || user?._id;
+  if (!userId) return null;
+  return <ChatWorkspace key={userId} userId={userId} />;
 }

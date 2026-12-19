@@ -90,6 +90,11 @@ export const registerOwnerSchema = z.object({
         .toLowerCase()
         .min(1, "Email is required")
         .email("Enter a valid email address"),
+
+    otp: z
+        .string({ error: "OTP is required" })
+        .trim()
+        .regex(/^\d{6}$/, "Enter a valid 6-digit OTP"),
 }).refine((data) => Boolean(data.name || data.ownerName), {
     message: "Owner name is required",
     path: ["name"],
@@ -112,4 +117,18 @@ export const checkEmailSchema = z.object({
         .toLowerCase()
         .min(1, "Email is required")
         .email("Enter a valid email address"),
+});
+
+export const sendOtpSchema = z.object({
+    email: z
+        .string({ error: "Email is required" })
+        .trim()
+        .toLowerCase()
+        .min(1, "Email is required")
+        .email("Enter a valid email address"),
+
+    name: z
+        .string()
+        .trim()
+        .optional(),
 });

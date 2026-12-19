@@ -1,8 +1,8 @@
 import express from 'express'
 import { authenticate } from '../middlewares/authenticate.middleware.js';
-import { changePassword, checkEmailAvailability, checkPhoneAvailability, getUserInfo, login, logout, register } from '../controllers/auth.controller.js';
+import { changePassword, checkEmailAvailability, checkPhoneAvailability, getUserInfo, login, logout, register, sendOtp } from '../controllers/auth.controller.js';
 import validate from '../middlewares/validate.middleware.js';
-import { changePasswordSchema, checkEmailSchema, checkPhoneSchema, loginSchema, registerOwnerSchema } from '../validations/auth.validation.js';
+import { changePasswordSchema, checkEmailSchema, checkPhoneSchema, loginSchema, registerOwnerSchema, sendOtpSchema } from '../validations/auth.validation.js';
 import { rateLimiter } from '../middlewares/rateLimit.middleware.js';
 
 const router = express.Router();
@@ -16,6 +16,12 @@ router.post('/check-phone',
 router.post('/check-email',
     validate(checkEmailSchema),
     checkEmailAvailability
+)
+
+router.post('/send-otp',
+    authLimiter,
+    validate(sendOtpSchema),
+    sendOtp
 )
 
 router.post('/logout', logout)

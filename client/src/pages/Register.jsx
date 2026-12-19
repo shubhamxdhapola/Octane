@@ -23,6 +23,10 @@ import Logo from "../components/Logo";
 export default function Register() {
   const [step, setStep] = useState(1);
   const [checkingPhone, setCheckingPhone] = useState(false);
+  const [resendingOtp, setResendingOtp] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resendsLeft, setResendsLeft] = useState(5);
+  const [otpSentEmail, setOtpSentEmail] = useState("");
 
   const [form, setForm] = useState({
     name: "",
@@ -34,6 +38,7 @@ export default function Register() {
     city: "",
     state: "",
     pincode: "",
+    otp: "",
   });
 
   const [showPassword, setShowPassword] = useState(false);
@@ -48,9 +53,33 @@ export default function Register() {
     };
   }, [dispatch]);
 
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
+
   const updateField = (field, value) => {
     dispatch(clearAuthError());
     setForm((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const sendVerificationOtp = async (email, name) => {
+    const { data } = await axiosInstance.post(API_PATHS.AUTH.SEND_OTP, { email, name });
+    setOtpSentEmail(email);
+    setResendCooldown(data?.resendAfter ?? 120);
+    if (typeof data?.resendsLeft === "number") {
+      setResendsLeft(data.resendsLeft);
+    }
+    showSuccessToast("6-digit OTP sent to your email");
+  };
+
+  const formatTimer = (seconds) => {
+    const mins = String(Math.floor(seconds / 60)).padStart(2, "0");
+    const secs = String(seconds % 60).padStart(2, "0");
+    return `${mins}:${secs}`;
   };
 
   const handleNextStep = async (event) => {
@@ -97,15 +126,32 @@ export default function Register() {
         return;
       }
 
+      if (otpSentEmail !== emailTrim) {
+        await sendVerificationOtp(emailTrim, nameTrim);
+      }
       setStep(2);
     } catch (err) {
       const errorMsg =
         err.response?.data?.message ||
         err.message ||
-        "Phone number or email is already registered";
+        "Unable to verify details";
       showErrorToast(errorMsg);
     } finally {
       setCheckingPhone(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (resendCooldown > 0 || resendsLeft <= 0) return;
+    try {
+      setResendingOtp(true);
+      await sendVerificationOtp(form.email.trim().toLowerCase(), form.name.trim());
+    } catch (err) {
+      const retryAfter = err.response?.data?.retryAfter;
+      if (retryAfter) setResendCooldown(retryAfter);
+      showErrorToast(err.response?.data?.message || err.message || "Failed to resend OTP");
+    } finally {
+      setResendingOtp(false);
     }
   };
 
@@ -146,6 +192,12 @@ export default function Register() {
       return;
     }
 
+    const otpTrim = (form.otp || "").trim();
+    if (!/^\d{6}$/.test(otpTrim)) {
+      showErrorToast("Enter a valid 6-digit OTP");
+      return;
+    }
+
     try {
       const payload = {
         name: form.name.trim(),
@@ -159,6 +211,7 @@ export default function Register() {
         city: cityTrim,
         state: stateTrim,
         pincode: pincodeTrim,
+        otp: otpTrim,
       };
 
 
@@ -405,6 +458,45 @@ export default function Register() {
                     required
                   />
                 </label>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="block text-xs font-bold uppercase tracking-wider text-muted">
+                    Email OTP
+                  </span>
+                  {resendsLeft <= 0 ? (
+                    <span className="text-xs font-medium text-rose-500">
+                      Max resend limit reached
+                    </span>
+                  ) : resendCooldown > 0 ? (
+                    <span className="text-xs font-medium text-muted">
+                      Resend in {formatTimer(resendCooldown)}
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleResendOtp}
+                      disabled={resendingOtp}
+                      className="text-xs font-semibold text-brand hover:underline disabled:opacity-50"
+                    >
+                      {resendingOtp ? "Sending..." : `Resend OTP (${resendsLeft} left)`}
+                    </button>
+                  )}
+                </div>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  className="w-full rounded-lg border border-slate-200 bg-white py-3.5 px-3.5 text-sm tracking-[0.35em] text-ink outline-none transition placeholder:text-slate-400 placeholder:tracking-normal focus:border-brand focus:ring-4 focus:ring-blue-100"
+                  placeholder="Enter 6-digit OTP"
+                  value={form.otp}
+                  maxLength={6}
+                  onChange={(e) => updateField("otp", e.target.value.replace(/\D/g, ""))}
+                  required
+                />
+                <p className="mt-1.5 text-xs text-muted">
+                  Sent to <span className="font-medium text-ink">{form.email.trim()}</span> (valid for 5 minutes)
+                </p>
               </div>
 
               <div className="flex items-center gap-3 pt-2">
